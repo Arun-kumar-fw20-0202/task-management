@@ -4,37 +4,47 @@ import { useForm, Controller } from 'react-hook-form'
 import { Input } from '@heroui/input'
 import { Button } from '@heroui/button'
 import toast from 'react-hot-toast'
-import { useCreateUser } from '@/libs/mutation/user/user-mutation'
+import { useCreateUser, useUpdateUser } from '@/libs/mutation/user/user-mutation'
 import { useSelector } from 'react-redux'
 
-const CreateUserForm = ({ defaultRole = 'employee' }) => {
+const CreateUserForm = ({ defaultRole = 'employee', initialData = null, onClose }: any) => {
     const userdata = useSelector((state: any) => state.auth.user?.data);
     const activerole = userdata?.activerole;
     const { control, handleSubmit, reset, watch, formState: { errors, isSubmitting } } = useForm({
         defaultValues: {
-            name: '',
-            email: '',
-            phone: '',
+            name: initialData?.name ?? '',
+            email: initialData?.email ?? '',
+            phone: initialData?.phone ?? '',
             password: '',
-            role: defaultRole,
-            orgName: '',
+            role: initialData?.role ?? defaultRole,
         }
     })
 
     const createUser = useCreateUser() as any
+    const updateUser = useUpdateUser() as any
     const role = watch('role')
 
     const onSubmit = async (data : any) => {
         try {
-            await createUser.mutateAsync(data)
-            reset({
-                name: '',
-                email: '',
-                phone: '',
-                password: '',
-                role: defaultRole,
-                orgName: '',
-            })
+            if (initialData && initialData._id) {
+                // editing
+                const payload = { ...data }
+                // if password empty, don't send it
+                if (!payload.password) delete payload.password
+                delete payload.role // role cannot be changed here
+                await updateUser.mutateAsync({ id: initialData._id, payload })
+                if (typeof onClose === 'function') onClose()
+            } else {
+                await createUser.mutateAsync(data)
+                reset({
+                    name: '',
+                    email: '',
+                    phone: '',
+                    password: '',
+                    role: defaultRole,
+                })
+                if (typeof onClose === 'function') onClose()
+            }
         } catch (err : any) {
             console.error(err)
         }
@@ -51,7 +61,7 @@ const CreateUserForm = ({ defaultRole = 'employee' }) => {
                         <Input label="Full name" {...field} placeholder="Jane Doe" aria-label="Full name" />
                     )}
                 />
-                {errors.name && <p className="text-sm text-danger mt-1">{errors.name.message}</p>}
+                {errors.name?.message && <p className="text-sm text-danger mt-1">{String(errors.name?.message)}</p>}
             </div>
 
             <div>
@@ -63,7 +73,7 @@ const CreateUserForm = ({ defaultRole = 'employee' }) => {
                         <Input label="Email address" {...field} placeholder="you@example.com" type="email" aria-label="Email address" />
                     )}
                 />
-                {errors.email && <p className="text-sm text-danger mt-1">{errors.email.message}</p>}
+                {errors.email?.message && <p className="text-sm text-danger mt-1">{String(errors.email?.message)}</p>}
             </div>
 
             <div>
@@ -91,16 +101,16 @@ const CreateUserForm = ({ defaultRole = 'employee' }) => {
                         />
                     )}
                 />
-                {errors.phone && <p className="text-sm text-danger mt-1">{errors.phone.message}</p>}
+                {errors.phone?.message && <p className="text-sm text-danger mt-1">{String(errors.phone?.message)}</p>}
             </div>
 
             <div>
                 <Controller
                     control={control}
                     name="password"
-                    rules={{ required: 'Password is required', minLength: { value: 6, message: 'Password too short' } }}
+                    rules={{ required: !initialData ? 'Password is required' : false, minLength: { value: 6, message: 'Password too short' } }}
                     render={({ field }) => (
-                        <Input label="Password" {...field} type="password" placeholder="••••••••" aria-label="Password" />
+                        <Input label={initialData ? 'Password (leave blank to keep current)' : 'Password'} {...field} type="password" placeholder={initialData ? 'Leave blank to keep' : '••••••••'} aria-label="Password" />
                     )}
                 />
                 {errors.password && <p className="text-sm text-danger mt-1">{errors.password.message}</p>}
@@ -123,22 +133,8 @@ const CreateUserForm = ({ defaultRole = 'employee' }) => {
                 </div>
             )}
 
-            {role === 'admin' && (
-                <div>
-                    <Controller
-                        control={control}
-                        name="orgName"
-                        rules={{ required: 'Organization name is required for admin' }}
-                        render={({ field }) => (
-                            <Input label="Organization name" {...field} placeholder="My Company" aria-label="Organization name" />
-                        )}
-                    />
-                    {errors.orgName && <p className="text-sm text-danger mt-1">{errors.orgName.message}</p>}
-                </div>
-            )}
-
             <div className="flex items-center justify-end gap-2">
-                <Button type="submit" color="primary" isLoading={createUser.isLoading || isSubmitting}>Create</Button>
+                <Button type="submit" color="primary" isLoading={createUser.isLoading || updateUser.isLoading || isSubmitting}>{initialData ? 'Update' : 'Create'}</Button>
                 <Button type="button" variant="light" onPress={() => reset()}>Reset</Button>
             </div>
         </form>

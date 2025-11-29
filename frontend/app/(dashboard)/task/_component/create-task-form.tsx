@@ -52,6 +52,8 @@ const CreateTaskForm = ({ defaultValues = null, onSuccess = () => {} }: { defaul
     attachments_csv: (defaultValues?.attachments || []).map((a : any) => a.url).join(', '),
   }), [defaultValues])
 
+//   console.log('formDefaultValues', formDefaultValues)
+
   const { register, control, handleSubmit, setValue, watch, reset, formState: { errors, isSubmitting } } = useForm({ defaultValues: formDefaultValues }) as any
 
   // assignee names/emails come from server snapshots or autocomplete selection; no client-side fetch here
@@ -91,7 +93,6 @@ const CreateTaskForm = ({ defaultValues = null, onSuccess = () => {} }: { defaul
       }
     } catch (err : any) {
       console.error(err)
-      toast.error(err?.response?.data?.message || 'Could not save task')
     }
   }
 
@@ -103,42 +104,29 @@ const CreateTaskForm = ({ defaultValues = null, onSuccess = () => {} }: { defaul
           control={control}
           rules={{ required: 'Title is required', minLength: { value: 3, message: 'Minimum 3 characters' } }}
           render={({ field }) => (
-            <Input {...field} size='sm' label="Task title"  />
-          )}
-        />
-        {errors.title && <p className="text-xs text-red-500">{errors.title.message}</p>}
-      </div>
-
-      <div>
-        <Controller
-          name="description"
-          control={control}
-          render={({ field }) => (
-            <Textarea {...field} size='sm' label="Optional description" rows={4}  />
-          )}
-        />
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium">Category</label>
-        <Controller
-          name="categoryId"
-          control={control}
-          render={({ field }) => (
-            <CategoryAutocomplete
-              {...field}
-              value={field.value}
-              placeholder="Select category"
-              aria-label="Select category"
-              label="Category"
-              size='sm'
-              onSelectChange={(item : any) => {
-                // always store the full selected object (or null)
-                field.onChange(item || null)
-                setValue('categoryId', item || null)
-              }}
+            <Input {...field} size='sm' label="Task title"  
+                isRequired={true}
+                errorMessage={errors.title ? String(errors.title.message) : undefined}
             />
           )}
+        />
+      </div>
+
+      <div>
+        <Controller
+            name="description"
+            control={control}
+            rules={{
+                maxLength: { value: 1000, message: 'Maximum 1000 characters' },
+                required: 'Description is required'
+            }}
+            render={({ field }) => (
+                <Textarea 
+                    {...field} size='sm' label="Description" rows={4}  
+                    isRequired={true}
+                    errorMessage={errors.description ? String(errors.description.message) : undefined}      
+                />
+            )}
         />
       </div>
 
@@ -154,6 +142,7 @@ const CreateTaskForm = ({ defaultValues = null, onSuccess = () => {} }: { defaul
                 aria-label="Add assignee"
                 placeholder="Add assignee"
                 size='sm'
+                errorMessage={Array.isArray(field.value) && field.value.length === 0 ? 'At least one assignee is required' : undefined}
                 label="Assignees"
                 // when a user is selected, push the whole object into the assignedTo array
                 onSelectChange={(item : any) => {
@@ -176,15 +165,12 @@ const CreateTaskForm = ({ defaultValues = null, onSuccess = () => {} }: { defaul
                   // userObj should include name/email (either from assignedToInfo or autocomplete). If not, show id.
                   const userData = (userObj && (userObj.name || userObj.email)) ? userObj : { _id: uid }
                   return (
-                    <Chip key={uid} size="sm" className="capitalize" variant="flat">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm">{userData?.name || userData?.email || uid}</span>
-                        <Button variant="ghost" size="sm" onPress={() => {
-                          const idOf = (u : any) => (u && (u._id || u.id)) ? String(u._id || u.id) : String(u)
-                          const next = (Array.isArray(field.value) ? field.value : []).filter((x) => idOf(x) !== String(uid))
-                          setValue('assignedTo', next, { shouldValidate: true, shouldDirty: true })
-                        }}>✕</Button>
-                      </div>
+                    <Chip key={uid} size="sm" className="capitalize rounded-lg" color='warning' variant="flat" isCloseable onClose={() => {
+                      const idOf = (u : any) => (u && (u._id || u.id)) ? String(u._id || u.id) : String(u)
+                      const next = (Array.isArray(field.value) ? field.value : []).filter((x) => idOf(x) !== String(uid))
+                      setValue('assignedTo', next, { shouldValidate: true, shouldDirty: true })
+                    }}>
+                        {userData?.name || userData?.email || uid}
                     </Chip>
                   )
                 })}
@@ -192,7 +178,6 @@ const CreateTaskForm = ({ defaultValues = null, onSuccess = () => {} }: { defaul
             </div>
           )}
         />
-        {errors.assignedTo && <p className="text-xs text-red-500">{errors.assignedTo.message}</p>}
       </div>
 
       <div className="grid grid-cols-2 gap-4">
@@ -201,8 +186,11 @@ const CreateTaskForm = ({ defaultValues = null, onSuccess = () => {} }: { defaul
           <Controller
             name="priority"
             control={control}
+            rules={{ required: 'Priority is required' }}
             render={({ field }) => (
-              <Select {...field} placeholder='Task Priority' >
+              <Select {...field} 
+                selectedKeys={new Set([field.value])}
+              size='sm' label='Task Priority' isRequired={true} errorMessage={errors.priority ? String(errors.priority.message) : undefined}>
                 {priorities.map((p) => (
                   <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
                 ))}
@@ -221,6 +209,29 @@ const CreateTaskForm = ({ defaultValues = null, onSuccess = () => {} }: { defaul
             )}
           />
         </div>
+      </div>
+      <div>
+        <label className="block text-sm font-medium">Category</label>
+        <Controller
+          name="categoryId"
+          control={control}
+          render={({ field }) => (
+            <CategoryAutocomplete
+              {...field}
+              value={field.value}
+            //   selectedKeys={field.value}
+              placeholder="Select category"
+              aria-label="Select category"
+              label="Category"
+              size='sm'
+              onSelectChange={(item : any) => {
+                // always store the full selected object (or null)
+                field.onChange(item || null)
+                setValue('categoryId', item || null)
+              }}
+            />
+          )}
+        />
       </div>
 
       <div className="grid grid-cols-1 gap-4 items-end">

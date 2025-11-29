@@ -1,5 +1,5 @@
+// @ts-nocheck
 'use client'
-import { useFetchCategories, useFetchCategoryById } from '@/libs/mutation/categories/category-mutation'
 import { useFetchUserById, useFetchUsers } from '@/libs/mutation/user/user-mutation'
 import { Autocomplete, AutocompleteItem } from '@heroui/autocomplete'
 import { Avatar } from '@heroui/avatar'

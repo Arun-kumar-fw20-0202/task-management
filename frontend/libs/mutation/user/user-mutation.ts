@@ -67,8 +67,8 @@ export function useCreateUser() {
 		mutationFn: createUser,
 		onSuccess: (data) => {
 			// Invalidate lists so new user appears
-			queryClient.invalidateQueries({ queryKey: userKeys.all })
-			queryClient.invalidateQueries({ queryKey: userKeys.list(undefined) })
+			queryClient.invalidateQueries(userKeys.all)
+			queryClient.invalidateQueries(userKeys.list(undefined))
 			toast.success(data?.message || 'User created')
 			// Optionally navigate to users list
 			// router.push('/dashboard/users')
@@ -100,8 +100,8 @@ export function useUpdateUser() {
 		onSuccess: (data, variables) => {
 			toast.success(data?.message || 'User updated')
 			// refresh detail and list
-			queryClient.invalidateQueries({ queryKey: userKeys.detail(variables.id) })
-			queryClient.invalidateQueries({ queryKey: userKeys.list(undefined) })
+			queryClient.invalidateQueries(userKeys.detail(variables.id))
+			queryClient.invalidateQueries(userKeys.list())
 		},
 	})
 }
@@ -126,7 +126,7 @@ export function useDeleteUser() {
 		},
 		onSuccess: (data) => {
 			toast.success(data?.message || 'User deleted')
-			queryClient.invalidateQueries({ queryKey: userKeys.list(undefined) })
+			queryClient.invalidateQueries(userKeys.list(undefined))
 		},
 	})
 }

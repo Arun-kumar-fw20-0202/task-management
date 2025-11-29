@@ -36,7 +36,7 @@ const TaskCard = ({userId,  task } : any) => {
         const dayDiff = Math.ceil(timeDiff / (1000 * 3600 * 24));
 
         return (
-            <Chip size="sm" variant="flat" color={dayDiff < 0 ? "danger" : "secondary"} className="capitalize rounded-lg">
+            <Chip size="sm" variant="flat" color={dayDiff < 0 ? "danger" : "default"} className="capitalize font-bold rounded-lg">
                 {dayDiff < 0 ? `Overdue by ${-dayDiff} days` : `Due in ${dayDiff} days`}
             </Chip>
         )
@@ -48,7 +48,7 @@ const TaskCard = ({userId,  task } : any) => {
                 <div className="flex justify-between items-center mb-2">
                     <div>
                         <h3 className="font-semibold text-2xl">{task.title}</h3>
-                        <p className="text-sm text-default-700">{task.description}</p>
+                        <pre className="text-sm text-default-700 font-sans line-clamp-2">{task.description}</pre>
                     </div>
                     <Chip color={priorityColorMap[task?.priority]} className="rounded-lg" size="sm" variant="solid">
                         {task?.priority}
@@ -71,10 +71,12 @@ const TaskCard = ({userId,  task } : any) => {
                     </div>
                 </div>
                 <div className="flex justify-between items-end">
-                    {task?.dueDate && <div className="text-sm text-default-400 my-2 space-y-3">
+                    {task?.dueDate ? <div className="text-sm my-2 space-y-3">
                         {OverDueBadge(task.dueDate)}
-                        <p className="font-medium text-xs mb-1">Due Date {dayjs(task?.dueDate).format("DD MMM YYYY h:mm A")}</p>
-                    </div>}
+                        <p className="font-medium text-xs">Due Date {dayjs(task?.dueDate).format("DD MMM YYYY h:mm A")}</p>
+                    </div>
+                    : <div></div>
+                    }
                     {userdata?.activerole == 'admin' && (
                         <div className="">
                             {/* <h4 className="font-medium mb-1">Assignees</h4> */}

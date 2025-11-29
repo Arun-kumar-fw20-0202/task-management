@@ -50,7 +50,7 @@ export const SidebarComp = ({ children } : any) => {
 
 
         {/* Main Content */}
-        <div className="relative flex-1 overflow-y-auto">
+        <div className="relative flex-1 border-l border-default-200 overflow-y-auto">
             {/* <section className="h-full w-full absolute front-section before:bg-secondary before:bg-opacity-30"></section> */}
             {/* <section className='absolute inset-0 h-full w-full bg-secondary dark:bg-gray-900'></section> */}
             {/* hamburger menu */}

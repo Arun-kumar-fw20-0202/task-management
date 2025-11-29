@@ -7,6 +7,11 @@ import { Slider } from "@heroui/slider"
 import { useFetchTasks } from "@/libs/mutation/task/task-mutation";
 import TaskCard from "../../task/_component/task-card";
 import { Chip } from "@heroui/chip";
+import TaskFilters from "../../task/_component/task-filters";
+import { Calendar1 } from "lucide-react";
+import { TaskSkeleton } from "../../task/_component/employee-task-page";
+import dayjs from "dayjs";
+import { Avatar } from "@heroui/avatar";
 
 type User = {
   _id: string;
@@ -60,10 +65,10 @@ const Index: React.FC = () => {
     const { data: singleUser, isLoading, isError } = useFetchUserById(userId, { enabled: Boolean(userId) }) as any;
     const [limit, setLimit] = React.useState(30);
     const [page, setPage] = React.useState(1);
-    const { data: userTaskes, isLoading: fetchingtasks } = useFetchTasks({ assignedTo: userId, limit: limit }) as any;
+    const [filter, setFilter] = React.useState({ assignedTo: userId });
+    const { data: userTaskes, isLoading: fetchingtasks } = useFetchTasks({ ...filter, assignedTo: userId, limit: limit,page }) as any;
 
-    console.log("user tasks:", userTaskes);
-
+    // console.log();
     const userData: User | undefined = singleUser?.data?.user;
     const rawSummary = singleUser?.data?.summary;
 
@@ -130,120 +135,135 @@ const Index: React.FC = () => {
     return <div className="p-5">User not found.</div>;
   }
 
-  const statusIsActive = userData.status === "active";
-  const statusIsInactive = userData.status === "inactive";
+  const statusIsActive = userData?.status === "active";
+  const statusIsInactive = userData?.status === "inactive";
 
 
     return (
         <div className="max-w-7xl mx-auto p-5 text-default-900">
-            <div className="relative flex flex-col lg:flex-row gap-5 mb-4">
-                <div className="flex-1">
-                    <Card className="flex-1 rounded-xl p-4 shadow-sm border border-default-100">
-                        <div className="flex items-center gap-4">
-                            <div className="w-20 h-20 rounded-full flex items-center justify-center text-white font-bold text-2xl flex-shrink-0 bg-primary">{initials(userData.name)}</div>
-                            <div className="flex-1">
-                                <div className="flex justify-between items-center gap-3 flex-wrap">
-                                    <h2 className="m-0 text-xl font-semibold">{userData.name}</h2>
-                                    <div className="flex items-center gap-3">
-                                        <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-default/40 text-black dark:text-white">{userData.activerole || (userData.role && userData.role.join(", "))}</span>
-                                        <span className={`inline-block px-3 py-1 rounded-full text-xs font-semibold ${statusIsActive ? "bg-success/20 text-success" : statusIsInactive ? "bg-default-400 text-white" : "bg-amber-500 text-white"}`}>{userData.status}</span>
+            <div className="relative grid grid-cols-3 gap-6 mb-6">
+                <main className="flex-1 md:col-span-2 col-span-3">
+                    <Card className="rounded-2xl shadow-md border border-default-100 p-5">
+                        <div className="flex md:flex-row flex-col md:items-start items-center gap-4 md:gap-6">
+                            <div className="flex-shrink-0">
+                                <Avatar className="h-23 w-23 text-3xl" color="primary" radius="full" name={userData?.name} />
+                            </div>
+
+                            <div className="flex-1 w-full">
+                                <div className="flex md:flex-row flex-col md:items-center items-center md:text-start text-center justify-between gap-3">
+                                    <div className="">
+                                        <h1 className="text-2xl font-extrabold truncate">{userData?.name}</h1>
+                                        <p className="text-sm text-default-500 truncate">{userData?.email} • {userData?.phone || '—'}</p>
+                                    </div>
+
+                                    <div className="flex items-center gap-2">
+                                        <Chip variant="flat" className="text-black dark:text-white rounded-lg text-xs">{userData?.activerole || (userData?.role && userData?.role.join(', '))}</Chip>
+                                        <Chip size="sm" variant="dot" className="border-none rounded-lg text-xs" color={statusIsActive ? 'success' : statusIsInactive ? 'default' : 'warning'}>{userData?.status || 'unknown'}</Chip>
                                     </div>
                                 </div>
-                                <div className="text-sm text-default-500">
-                                    <div>Email: <strong className="text-default-900">{userData.email}</strong></div>
-                                    <div>Phone: <strong className="text-default-900">{userData.phone || '—'}</strong></div>
+
+                                <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                    <div className="text-sm text-default-600">
+                                        <div className="text-xs">Last Login</div>
+                                        <div className="font-medium">{dayjs(userData?.last_login).format("DD MMM YYYY hh:mm A")}</div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
 
-                        <hr className="border-t border-default-100 my-2" />
-                        <div className="">
-                            <div className="flex flex-col gap-3">
-                                <div>
-                                    {summary?.byPriority && Object.keys(summary.byPriority).length > 0 && (
-                                        <div className="mt-3">
-                                            <div className="text-sm text-default-500">By priority</div>
-                                            <div className="mt-2 flex gap-2 flex-wrap">
-                                                {Object.entries(summary.byPriority).map(([p, cnt]) => (
-                                                    <Chip key={p} variant="flat" className="rounded-md" endContent={<span>{cnt}</span>}>
-                                                        <p className="text-xs">{p}</p>
-                                                    </Chip>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
+                        <div className="mt-4">
+                            <TaskFilters filter={filter} setFilter={setFilter} />
                         </div>
                     </Card>
-                    <div className="py-4">
-                        <h1 className="text-xl font-semibold mb-4">
-                            {`Tasks assigned to ${userData.name}`}
-                        </h1>
-                        <div className="flex flex-col gap-3">
-                            {userTaskes?.data?.map((task: any) => (
-                                <TaskCard task={task} key={task._id} userId={userId} />
-                            ))}
+
+                    <div className="mt-6 space-y-4">
+                        {/* Tasks area */}
+                        <div>
+                            <h2 className="text-lg font-semibold mb-3">Assigned Tasks</h2>
+
+                            {fetchingtasks ? (
+                                <div className="grid grid-cols-1 gap-3">
+                                    {Array.from({ length: 4 }).map((_, i) => (
+                                        <TaskSkeleton key={i} />
+                                    ))}
+                                </div>
+                            ) : userTaskes?.data?.length <= 0 ? (
+                                <div className="h-48 flex items-center justify-center rounded-lg border border-default-200 bg-default-50 text-default-500">
+                                    <Calendar1 />
+                                    <span className="ml-2">No tasks found.</span>
+                                </div>
+                            ) : (
+                                <div className="space-y-3">
+                                    {userTaskes?.data?.map((task: any) => (
+                                        <TaskCard task={task} key={task._id} userId={userId} />
+                                    ))}
+                                </div>
+                            )}
                         </div>
                     </div>
-                </div>
+                </main>
 
-                <aside className="w-full lg:w-80 relative">
-                    <Card className="p-4 border-default-100 sticky top-3 shadow-sm">
-                        <div className="flex justify-between items-center mb-2">
-                            <div className="font-semibold">Tasks summary</div>
-                            <div className="text-sm text-default-500">Total: {summary?.total_task ?? 0}</div>
-                        </div>
-
-                        <div className="grid gap-3 grid-cols-2">
-                            <div className="p-3 rounded-lg bg-success/20 dark:text-success">
-                                <div className="text-xs ">Completed</div>
-                                <div className="font-semibold text-2xl">{summary?.total_completed ?? 0}</div>
+                <aside className="w-full md:col-span-1 col-span-3">
+                    <div className="sticky top-6 space-y-4">
+                        <Card className="p-4 shadow-sm border border-default-200">
+                            <div className="flex items-center justify-between mb-3">
+                                <div>
+                                    <div className="text-sm text-default-500">Tasks summary</div>
+                                    <div className="text-2xl font-bold">{summary?.total_task ?? 0}</div>
+                                </div>
+                                <div className="text-right">
+                                    <div className="text-xs text-default-500">Completion</div>
+                                    <div className="text-lg font-semibold text-primary-600">{completionPercent}%</div>
+                                </div>
                             </div>
 
-                            <div className="p-3 rounded-lg bg-secondary/20 dark:text-secondary">
-                                <div className="text-xs">In Progress</div>
-                                <div className="font-semibold text-2xl">{summary?.total_in_progress ?? 0}</div>
+                            <div className="grid grid-cols-2 gap-3 mb-3">
+                                <div className="p-3 rounded-lg bg-success/20">
+                                    <div className="text-xs">Completed</div>
+                                    <div className="font-semibold text-xl">{summary?.total_completed ?? 0}</div>
+                                </div>
+                                <div className="p-3 rounded-lg bg-primary-50">
+                                    <div className="text-xs">In Progress</div>
+                                    <div className="font-semibold text-xl">{summary?.total_in_progress ?? 0}</div>
+                                </div>
+                                <div className="p-3 rounded-lg bg-warning-50">
+                                    <div className="text-xs">Pending</div>
+                                    <div className="font-semibold text-xl">{summary?.total_pending ?? 0}</div>
+                                </div>
+                                <div className="p-3 rounded-lg bg-danger-50">
+                                    <div className="text-xs">Overdue</div>
+                                    <div className="font-semibold text-xl text-red-600">{summary?.overdue ?? 0}</div>
+                                </div>
                             </div>
 
-                            <div className="p-3 rounded-lg bg-warning/20 dark:text-warning">
-                                <div className="text-xs ">Pending</div>
-                                <div className="font-semibold text-2xl">{summary?.total_pending ?? 0}</div>
+                            <div className="mt-2">
+                                <div className="text-sm text-default-500 mb-2">Priority breakdown</div>
+                                <div className="space-y-3">
+                                    {summary?.byPriority && Object.entries(summary?.byPriority).map(([p, cnt]: any) => {
+                                        const total = summary?.total_task || 1
+                                        const pct = Math.round((cnt / total) * 100)
+                                        const color = p.toLowerCase() === 'urgent' ? 'danger' : p.toLowerCase() === 'high' ? 'primary' : p.toLowerCase() === 'medium' ? 'warning' : 'success' as any
+                                        return (
+                                            <div key={p} className="flex items-center gap-3">
+                                                <Slider hideThumb value={pct} color={color}
+                                                    startContent={<span className="text-sm capitalize">{p}</span>}
+                                                    endContent={<p className="text-sm font-medium text-default-700">{pct}%</p>}
+                                                />
+                                            </div>
+                                        )
+                                    })}
+                                </div>
                             </div>
 
-                            <div className="p-3 rounded-lg bg-blue-500/20 dark:text-blue-500">
-                                <div className="text-xs text-default-500">On Hold</div>
-                                <div className="font-semibold text-2xl">{summary?.total_on_hold ?? 0}</div>
+                            <div className="mt-4">
+                                <div className="text-xs text-default-500 mb-2">Completion</div>
+                                <Slider aria-label="Completion" className="w-full" color="secondary" value={completionPercent} hideThumb />
+                                <div className="text-sm">{completionPercent}% completed</div>
                             </div>
-
-                            <div className="p-3 rounded-lg bg-danger/20 dark:text-danger">
-                                <div className="text-xs">Overdue</div>
-                                <div className="font-semibold text-2xl text-red-600">{summary?.overdue ?? 0}</div>
-                            </div>
-
-                            <div className="p-3 rounded-lg bg-warning/20 dark:text-warning">
-                                <div className="text-xs">Due Soon</div>
-                                <div className="font-semibold text-2xl text-amber-600">{summary?.dueSoon ?? 0}</div>
-                            </div>
-                        </div>
-
-                        <div className="mt-3">
-                            <div className="text-xs text-default-500 mb-2">Completion</div>
-                            <Slider
-                                aria-label="Player progress"
-                                className="max-w-md"
-                                isDisabled
-                                color="primary"
-                                defaultValue={completionPercent}
-                                hideThumb={true}
-                            />
-                            <div className="text-sm mt-1">{completionPercent}% completed</div>
-                        </div>
-
-                    </Card>
+                        </Card>
+                    </div>
                 </aside>
             </div>
-            
         </div>
     );
 };

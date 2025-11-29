@@ -9,19 +9,21 @@ import {
 } from "@heroui/modal";
 import React from 'react'
 
-const CreateUserModal = ({ isOpen, onOpen, onOpenChange } : any) => {
+const CreateUserModal = ({ isOpen, onOpen, onOpenChange, initialData, onSuccess } : any) => {
     return (
         <Modal isOpen={isOpen} onOpenChange={onOpenChange}>
             <ModalContent>
-                {(onClose) => (
+                {(onClose: any) => (
                     <>
-                        <ModalHeader className="flex flex-col gap-1">Create User</ModalHeader>
+                        <ModalHeader className="flex flex-col gap-1">{initialData ? 'Edit User' : 'Create User'}</ModalHeader>
                         <ModalBody>
-                            <CreateUserForm />
+                            <CreateUserForm initialData={initialData} onClose={() => {
+                                // close the modal
+                                onClose()
+                                if (typeof onSuccess === 'function') onSuccess()
+                            }} />
                         </ModalBody>
                         <ModalFooter>
-                            {/* <Button color="danger" variant="light" onPress={onClose}>Close</Button>
-                            <Button color="primary" onPress={onClose}>Action</Button> */}
                         </ModalFooter>
                     </>
                 )}

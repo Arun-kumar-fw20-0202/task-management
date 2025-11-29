@@ -30,7 +30,7 @@ const TaskFilters = ({filter, setFilter}) => {
     
     return (
         <>
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-3 gap-2">
                 <Select variant='bordered' size='sm' label="Status" placeholder="All Status" className="w-full">
                     {['','pending' , 'in_progress', 'completed'].map((status) => (
                         <SelectItem key={status} value={status} onClick={() => setFilter({...filter, status: status})}>

@@ -21,8 +21,11 @@ const LoginController = async (req, res, next) => {
       return res.status(404).json({ message: "User not found", status: false });
     }
 
-      if (user?.block_status) {
-        return res.status(401).json({ message: "Your account is blocked, Please contact the administrator to unblock your account", status: false });
+      if (user?.status === 'suspended') {
+        return res.status(403).json({ success: false, message: "Account suspended. Contact admin." });
+      }
+      if (user?.status === 'inactive') {
+        return res.status(403).json({ success: false, message: "Account inactive. Contact admin." });
       }
 
 
@@ -134,6 +137,7 @@ const Logoutme = async (req, res, next) => {
       const tokenHash = hashToken(token);
       try {
         await SessionModel.updateOne({ tokenHash }, { $set: { revoked: true } });
+        handleUnauthorized(res);
       } catch (e) {
         console.error('Failed to revoke session during logout:', e);
       }
@@ -179,6 +183,7 @@ const GetMeController = async (req, res, next) => {
     next(err);
   }
 };
+
 
 
 

@@ -20,8 +20,9 @@ const Index = () => {
     onOpen()
   }
 
-  const openEdit = (task) => {
+  const openEdit = (task : any) => {
     // prefer assignedToInfo if available; otherwise pass task as-is
+    console.log('Editing task:', task)
     setEditingTask(task)
     onOpen()
   }
@@ -34,7 +35,7 @@ const Index = () => {
 
   return (
     <div className=''>
-      <DynamicModal size='3xl' isOpen={isOpen} onOpen={onOpen} onOpenChange={onOpenChange} title={editingTask ? "Edit Task" : "Create Task"}>
+      <DynamicModal type='drawer' size='3xl' isOpen={isOpen} onOpen={onOpen} onOpenChange={onOpenChange} title={editingTask ? "Edit Task" : "Create Task"}>
         <CreateTaskForm defaultValues={editingTask} onSuccess={handleSuccess} />
       </DynamicModal>
       {activerole == 'admin' || activerole == 'superadmin' ? (

@@ -100,13 +100,6 @@ const GetCategoryByIdController = async (req, res) => {
     const category = await TaskCategoryModel.findById(id).lean()
     if (!category) return res.status(404).json({ status: false, message: 'Category not found' })
 
-    // scope check: if user is not superadmin ensure orgNo matches
-    const actor = req.profile
-    const actorRole = actor?.activerole || actor?.role?.[0]
-    if (actorRole && actorRole !== 'superadmin' && category.orgNo && actor.orgNo && category.orgNo !== actor.orgNo) {
-      return res.status(403).json({ status: false, message: 'Forbidden' })
-    }
-
     return res.json({ status: true, data: category })
   } catch (err) {
     console.error('Get category error:', err)

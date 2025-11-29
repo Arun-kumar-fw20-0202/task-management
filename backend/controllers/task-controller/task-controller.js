@@ -108,11 +108,10 @@ const GetTasksController = async (req, res) => {
 
         // status will check inside assignedToInfo for employees
         if (status) {
-            if (actorRole === 'employee') {
-                q.assignedToInfo = { $elemMatch: { user_id: actor._id || actor.id, status: status } }
-            } else {
-                q.status = status
-            }
+            q.assignedToInfo = { $elemMatch: { 
+                user_id: actorRole === 'employee' ? (actor._id || actor.id) : assignedTo, 
+                status: status 
+            } }
         }
 
         if (priority) q.priority = priority
@@ -265,21 +264,15 @@ const DeleteTaskController = async (req, res) => {
     const { id } = req.params
     if (!mongoose.Types.ObjectId.isValid(id)) return res.status(400).json({ status: false, message: 'Invalid id' })
 
-    const task = await TaskModel.findById(id)
-    if (!task) return res.status(404).json({ status: false, message: 'Task not found' })
+    const task = await TaskModel.findOneAndDelete({
+        _id: id,
+        createdBy: actor._id || actor.id,
+    })
 
-    const actorRole = actor?.activerole || actor?.role?.[0]
-    const isCreator = String(task.createdBy) === String(actor._id || actor.id)
-    const isOrgAdmin = actorRole === 'admin' || actorRole === 'superadmin'
-    if (!isCreator && !isOrgAdmin) return res.status(403).json({ status: false, message: 'Forbidden' })
-    if (isOrgAdmin && task.orgNo && actor.orgNo && task.orgNo !== actor.orgNo) return res.status(403).json({ status: false, message: 'Forbidden' })
+    if (!task) return res.status(404).json({ status: false, message: 'Task not found or not authorized to delete' })
 
-    task.status = 'on_hold'
-  task.activity = task.activity || []
-  task.activity.push({ user_id: actor._id || actor.id, action: 'deleted task', timestamp: new Date(), status: 'active' })
-    await task.save()
-
-    return res.json({ status: true, message: 'Task deactivated' })
+    return res.json({ status: true, message: 'Task was deleted successfuly.' })
+    
   } catch (err) {
     console.error('Delete task error:', err)
     return res.status(500).json({ status: false, message: 'Server error', error: err.message })
@@ -484,127 +477,138 @@ const TaskSummeryController = async (req, res) => {
         // EMPLOYEE SUMMARY
         // ------------------------------------------------------
         if (roleType === "employee") {
-        match.assignedTo = new mongoose.Types.ObjectId(userId);
-
-        const now = new Date();
-
-        const summary = await TaskModel.aggregate([
-            { $match: match },
-            {
-                $facet: {
-                    total_assigned: [{ $count: "count" }],
-
-                    total_completed: [
-                        { $match: { "assignedToInfo.status": "completed" } },
-                        { $count: "count" }
-                    ],
-
-                    in_progress: [
-                        { $match: { "assignedToInfo.status": "in_progress" } },
-                        { $count: "count" }
-                    ],
-
-                    pending: [
-                        { $match: { "assignedToInfo.status": "pending" } },
-                        { $count: "count" }
-                    ],
-
-                    overdue: [
-                        { $match: { dueDate: { $lt: now }, status: { $ne: "completed" } } },
-                        { $count: "count" }
-                    ],
-
-                    tasks_by_priority: [
-                        { $group: { _id: "$priority", count: { $sum: 1 } } }
-                    ],
-                    
-                    tasks_by_status: [
-                        { $group: { _id: "$status", count: { $sum: 1 } } }
-                    ]
-                }
+            const { from , to } = req.query;
+            if (from || to) {
+                match.createdAt = {};
+                if (from) match.createdAt.$gte = new Date(new Date(from).setHours(0,0,0,0));
+                if (to) match.createdAt.$lte = new Date(new Date(to).setHours(23,59,59,999));
             }
-        ]);
+            match.assignedTo = { $in: [new mongoose.Types.ObjectId(userId)] };
+            const now = new Date();
 
-        const s = summary[0];
+           const summary = await TaskModel.aggregate([
+                { $match: match },
+                // unwind the assignedToInfo array so we can inspect the single assignee record
+                { $unwind: { path: "$assignedToInfo", preserveNullAndEmptyArrays: false } },
+                // match only documents where this assignee entry belongs to the requested user
+                { $match: { "assignedToInfo.user_id": new mongoose.Types.ObjectId(userId) } },
+                {
+                    $facet: {
+                        total_assigned: [{ $count: "count" }],
 
-        return res.status(200).json({
-            success: true,
-            role: "employee",
-            data: {
-            total_assigned: s.total_assigned[0]?.count || 0,
-            total_completed: s.total_completed[0]?.count || 0,
-            in_progress: s.in_progress[0]?.count || 0,
-            pending: s.pending[0]?.count || 0,
-            overdue: s.overdue[0]?.count || 0,
-            tasks_by_priority: s.tasks_by_priority,
-            tasks_by_status: s.tasks_by_status,
-            },
-        });
+                        total_completed: [
+                            { $match: { "assignedToInfo.status": "completed" } },
+                            { $count: "count" }
+                        ],
+
+                        in_progress: [
+                            { $match: { "assignedToInfo.status": "in_progress" } },
+                            { $count: "count" }
+                        ],
+
+                        pending: [
+                            { $match: { "assignedToInfo.status": "pending" } },
+                            { $count: "count" }
+                        ],
+
+                        // overdue relative to now and where the assignee hasn't completed their part
+                        overdue: [
+                            { $match: { dueDate: { $lt: now }, "assignedToInfo.status": { $ne: "completed" } } },
+                            { $count: "count" }
+                        ],
+
+                        // group by task priority/status but only for tasks where this user is the assignee (we already filtered)
+                        tasks_by_priority: [
+                            { $group: { _id: "$priority", count: { $sum: 1 } } }
+                        ],
+
+                        tasks_by_status: [
+                            { $group: { _id: "$status", count: { $sum: 1 } } }
+                        ]
+                    }
+                }
+            ]).allowDiskUse(false).exec();
+
+            const s = summary[0];
+
+            return res.status(200).json({
+                success: true,
+                role: "employee",
+                data: {
+                total_assigned: s.total_assigned[0]?.count || 0,
+                total_completed: s.total_completed[0]?.count || 0,
+                in_progress: s.in_progress[0]?.count || 0,
+                pending: s.pending[0]?.count || 0,
+                overdue: s.overdue[0]?.count || 0,
+                tasks_by_priority: s.tasks_by_priority,
+                tasks_by_status: s.tasks_by_status,
+                },
+            });
         }
 
         // ------------------------------------------------------
         // ADMIN SUMMARY
         // ------------------------------------------------------
         if (roleType === "admin") {
-        const uid = new mongoose.Types.ObjectId(userId);
-        const now = new Date();
+            const uid = new mongoose.Types.ObjectId(userId);
+            const now = new Date();
 
-        const summary = await TaskModel.aggregate([
-            {
-            $facet: {
-                created_by_admin: [
-                { $match: { ...match, createdBy: uid } },
-                { $count: "count" }
-                ],
+            const summary = await TaskModel.aggregate([
+                {
+                $facet: {
+                    created_by_admin: [
+                    { $match: { ...match, createdBy: uid } },
+                    { $count: "count" }
+                    ],
 
-                assigned_by_admin: [
-                { $match: { ...match, createdBy: uid } },
-                { $group: { _id: null, total: { $sum: { $size: "$assignedTo" } } } }
-                ],
+                    assigned_by_admin: [
+                    { $match: { ...match, createdBy: uid } },
+                    { $group: { _id: null, total: { $sum: { $size: "$assignedTo" } } } }
+                    ],
 
-                total_completed: [
-                { $match: { ...match, status: "completed" } },
-                { $count: "count" }
-                ],
+                    total_completed: [
+                    { $match: { ...match, status: "completed" } },
+                    { $count: "count" }
+                    ],
 
-                total_remaining: [
-                { $match: { ...match, status: { $ne: "completed" } } },
-                { $count: "count" }
-                ],
+                    total_remaining: [
+                    { $match: { ...match, status: { $ne: "completed" } } },
+                    { $count: "count" }
+                    ],
 
-                overdue: [
-                { $match: { ...match, dueDate: { $lt: now }, status: { $ne: "completed" } } },
-                { $count: "count" }
-                ],
+                    overdue: [
+                    { $match: { ...match, dueDate: { $lt: now }, status: { $ne: "completed" } } },
+                    { $count: "count" }
+                    ],
 
-                tasks_by_priority: [
-                { $match: match },
-                { $group: { _id: "$priority", count: { $sum: 1 } } }
-                ],
+                    tasks_by_priority: [
+                    { $match: match },
+                    { $group: { _id: "$priority", count: { $sum: 1 } } }
+                    ],
 
-                tasks_by_status: [
-                { $match: match },
-                { $group: { _id: "$status", count: { $sum: 1 } } }
-                ]
-            }
-            }
-        ]);
+                    tasks_by_status: [
+                    { $match: match },
+                    { $group: { _id: "$status", count: { $sum: 1 } } }
+                    ]
+                }
+                }
+            ]);
 
-        const s = summary[0];
+            const s = summary[0];
 
-        return res.status(200).json({
-            success: true,
-            role: "admin",
-            data: {
-            created_by_admin: s.created_by_admin[0]?.count || 0,
-            assigned_by_admin: s.assigned_by_admin[0]?.total || 0,
-            total_completed: s.total_completed[0]?.count || 0,
-            total_remaining: s.total_remaining[0]?.count || 0,
-            overdue: s.overdue[0]?.count || 0,
-            tasks_by_priority: s.tasks_by_priority,
-            tasks_by_status: s.tasks_by_status,
-            },
-        });
+            return res.status(200).json({
+                success: true,
+                role: "admin",
+                data: {
+                created_by_admin: s.created_by_admin[0]?.count || 0,
+                assigned_by_admin: s.assigned_by_admin[0]?.total || 0,
+                total_completed: s.total_completed[0]?.count || 0,
+                total_remaining: s.total_remaining[0]?.count || 0,
+                overdue: s.overdue[0]?.count || 0,
+                tasks_by_priority: s.tasks_by_priority,
+                tasks_by_status: s.tasks_by_status,
+                },
+            });
         }
 
         return res.status(400).json({

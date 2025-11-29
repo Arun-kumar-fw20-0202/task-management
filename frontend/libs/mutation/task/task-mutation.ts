@@ -139,8 +139,8 @@ export function useUpdateTask() {
     },
     onSuccess: (data, variables) => {
       toast.success(data?.message || 'Task updated')
-      queryClient.invalidateQueries({ queryKey: taskKeys.detail(variables.id) })
-      queryClient.invalidateQueries({ queryKey: taskKeys.list(undefined) })
+      queryClient.invalidateQueries(taskKeys.detail(data?.data?._id))
+      queryClient.invalidateQueries(taskKeys.list())
     },
   })
 }
@@ -164,7 +164,7 @@ export function useDeleteTask() {
     },
     onSuccess: (data) => {
       toast.success(data?.message || 'Task deleted')
-      queryClient.invalidateQueries({ queryKey: taskKeys.list(undefined) })
+      queryClient.invalidateQueries(taskKeys.list())
     },
   })
 }

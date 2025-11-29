@@ -1,7 +1,7 @@
 // @ts-nocheck
 'use client'
 import React from 'react'
-import { useFetchUsers } from '@/libs/mutation/user/user-mutation'
+import { useFetchUsers, useUpdateUser } from '@/libs/mutation/user/user-mutation'
 import {
     Table,
     TableHeader,
@@ -21,6 +21,7 @@ import { DeleteIcon, EditIcon, EyeIcon } from '@/components/icons'
 import { PlusIcon } from 'lucide-react'
 import { useSelector } from 'react-redux'
 import Link from 'next/link'
+import { Switch } from '@heroui/switch'
 
 export const columns = [
     { name: 'NAME', uid: 'name' },
@@ -36,12 +37,22 @@ const statusColorMap = {
     suspended: 'warning',
 }
 
-const EmployeeTable = ({onCreateUser=() => {}}) => {
+const EmployeeTable = ({onCreateUser=() => {}, onEditUser = () => {}}: any) => {
     const userData = useSelector((state: any) => state.auth.user?.data);
     const activerole = userData?.activerole;
     const [filters, setFilters] = React.useState({});
     const { data: employeeData, isLoading } = useFetchUsers( { ...filters } )
     const items = React.useMemo(() => (employeeData && employeeData.data) || [], [employeeData])
+    const { mutateAsync: SuspendUser, isPending: suspending } = useUpdateUser()
+
+    const HandleSuspend = (user) => {
+        try {
+            const newStatus = user.status === 'suspended' ? 'active' : 'suspended';
+            SuspendUser({ id: user._id, payload: { status: newStatus } });
+        } catch (err) {
+            console.error('Failed to suspend/unsuspend user', err);
+        }
+    }
 
     const renderCell = React.useCallback((user, columnKey) => {
         switch (columnKey) {
@@ -58,20 +69,20 @@ const EmployeeTable = ({onCreateUser=() => {}}) => {
                 return <div className="capitalize text-sm">{user.activerole || (user.role && user.role[0])}</div>
             case 'status':
                 return (
-                    <Chip className="capitalize" color={statusColorMap[user.status] || 'default'} size="sm" variant="dot">
+                    <Chip className="capitalize border-none" color={statusColorMap[user.status] || 'default'} size="sm" variant="dot">
                         {user.status || 'unknown'}
                     </Chip>
                 )
             case 'actions':
                 return (
                     <div className="flex gap-2 justify-center">
-                        <Tooltip content="Edit User">
-                            <Button size='sm' isIconOnly as={Link} href={`/admins/${user._id}`}>
+                        <Tooltip content="View">
+                            <Button color='primary' size='sm' isIconOnly as={Link} href={`/admins/${user?._id}`}>
                                 <EyeIcon icon="edit" variant="light" />
                             </Button>
                         </Tooltip>
                         <Tooltip content="Edit User">
-                            <Button size='sm' isIconOnly>
+                            <Button size='sm' isIconOnly onPress={() => onEditUser(user)}>
                                 <EditIcon icon="edit" variant="light" />
                             </Button>
                         </Tooltip>
@@ -79,6 +90,9 @@ const EmployeeTable = ({onCreateUser=() => {}}) => {
                             <Button size='sm' isIconOnly color='danger'>
                                 <DeleteIcon icon="trash" variant="light" color="danger" />
                             </Button>
+                        </Tooltip>
+                        <Tooltip content="Suspend User">
+                            <Switch onValueChange={() => HandleSuspend(user)} isSelected={user.status === 'suspended'} />
                         </Tooltip>
                     </div>
                 )
@@ -104,7 +118,7 @@ const EmployeeTable = ({onCreateUser=() => {}}) => {
                     <h1 className="font-semibold text-lg">
                         {activerole === 'superadmin' ? 'Admins' : 'Employees'}
                     </h1>
-                    <p className="text-sm text-default-400">Manage your team members and their roles here.</p>
+                    <p className="text-sm text-default-500">Manage your team members here.</p>
                 </div>
                 <div className='flex gap-2 items-center'>
                     <Input placeholder="Search employees..."  onChange={HandleSearch} />
@@ -118,7 +132,10 @@ const EmployeeTable = ({onCreateUser=() => {}}) => {
 
     return (
         <>
-            <Table aria-label="Employees table" topContent={<TopContent />}>
+            <Table aria-label="Employees table" topContent={<TopContent />} classNames={{
+                th: "bg-primary text-white",
+                td: "border-b border-default-200 border-r",
+            }}>
                 <TableHeader columns={columns}>
                     {(column) => (
                         <TableColumn key={column.uid} align={column.uid === 'status' ? 'center' : 'start'}>

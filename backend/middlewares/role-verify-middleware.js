@@ -54,8 +54,11 @@ const RoleVerifyMiddleware = (...allowedRoles) => {
       if (!user) return res.status(404).json({ status: false, message: 'User not found' });
 
       if (user?.status !== 'active') {
-        await SessionModel.updateOne({ _id: session._id }, { $set: { revoked: true } }).catch(()=>{});
+        // destroy session
+        try { await SessionModel.updateOne({ _id: session._id }, { $set: { revoked: true } }); } catch (e) {}
+        await handleUnauthorized(res);
         return res.clearCookie(process.env.TOKEN_NAME).status(403).json({ status: false, message: `Your account is ${ user?.status }. Please contact support.` });
+
       }
 
       // find permissions 
@@ -86,4 +89,4 @@ const handleUnauthorized = (res) => {
   res.clearCookie(process.env.TOKEN_NAME).status(401).json({ status: false, message: 'Unauthorized' });
 };
 
-module.exports = { RoleVerifyMiddleware };
+module.exports = { RoleVerifyMiddleware, handleUnauthorized };

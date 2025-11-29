@@ -9,6 +9,7 @@ import {
     useDeleteTaskActivity,
 } from '@/libs/mutation/task/task-mutation'
 import { Calendar, Clock, Users, Paperclip, Activity, CheckCircle2, AlertCircle, Circle, Trash2 } from 'lucide-react'
+import ActivityPanel from './_component/ActivityPanel'
 import { Button } from '@heroui/button'
 import { Avatar } from '@heroui/avatar'
 import { Card } from '@heroui/card'
@@ -75,14 +76,14 @@ const Index = () => {
                 status,
             })
 
-            await addActivity.mutateAsync({
-                taskId,
-                payload: {
-                    user_id: currentUserId,
-                    action: `${userdata?.name || 'User'} status to ${status}`,
-                    timestamp: new Date().toISOString(),
-                },
-            })
+            // await addActivity.mutateAsync({
+            //     taskId,
+            //     payload: {
+            //         user_id: currentUserId,
+            //         action: `${userdata?.name || 'User'} status to ${status}`,
+            //         timestamp: new Date().toISOString(),
+            //     },
+            // })
         } catch (err) {
             console.error('updateStatus error', err)
         }
@@ -213,7 +214,7 @@ const Index = () => {
                     <div className="flex items-start justify-between mb-4">
                         <div className="flex-1">
                             <h1 className="text-3xl font-bold">{singleTask.title}</h1>
-                            <p className="text-sm text-default-500">Task ID: {singleTask._id}</p>
+                            {/* <p className="text-sm text-default-500">Task ID: {singleTask._id}</p> */}
                         </div>
                         <div className="flex gap-2">
                             <span className={`px-3 py-1 rounded-full text-xs font-semibold border ${getPriorityColor(singleTask.priority)}`}>
@@ -225,10 +226,14 @@ const Index = () => {
                         </div>
                     </div>
 
-                    <div className="flex flex-wrap gap-6 text-sm text-default-600">
+                    <div className="flex flex-col flex-wrap gap-3 text-sm text-default-600">
                         <div className="flex items-center gap-2">
                             <Calendar className="h-4 w-4" />
                             <span>Created {fmt(singleTask.createdAt)}</span>
+                        </div>
+                        <div className="text-danger flex items-center gap-3 rounded-lg">
+                            <Calendar className="h-4 w-4" />
+                            <span className="">Due Date {fmt(singleTask.dueDate)}</span>
                         </div>
                     </div>
                 </Card>
@@ -236,35 +241,8 @@ const Index = () => {
                 {/* Description */}
                 <Card className="rounded-lg shadow-sm border border-default-200 p-6 mb-6">
                     <h2 className="text-lg font-semibold mb-3">Description</h2>
-                    <p className="text-default-700 leading-relaxed">{singleTask.description || 'No description provided'}</p>
+                    <pre className="text-default-700 font-sans">{singleTask.description || 'No description provided'}</pre>
                 </Card>
-
-                {/* Dates Section */}
-                <Card className=" rounded-lg shadow-sm border border-default-200 p-6 mb-6">
-                    <h2 className="text-lg font-semibold  mb-4 flex items-center gap-2">
-                        <Clock className="h-5 w-5" />
-                        Important Dates
-                    </h2>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <Card className="flex items-center gap-3 p-3 rounded-lg">
-                            <Calendar className="h-5 w-5 text-default-400" />
-                            <div>
-                                <p className="text-xs font-medium text-default-500">Due Date</p>
-                                <p className="text-sm font-semibold ">{fmt(singleTask.dueDate)}</p>
-                            </div>
-                        </Card>
-                        <Card className="flex items-center gap-3 p-3 rounded-lg">
-                            <Clock className="h-5 w-5 text-default-400" />
-                            <div>
-                                <p className="text-xs font-medium text-default-500">Reminder</p>
-                                <p className="text-sm font-semibold ">
-                                    {singleTask.reminder?.is_enabled ? fmt(singleTask.reminder.reminder_date) : 'Not set'}
-                                </p>
-                            </div>
-                        </Card>
-                    </div>
-                </Card>
-
                 {/* Assignees */}
                 <Card className="rounded-lg shadow-sm border border-default-200 p-6 mb-6">
                     <h2 className="text-lg font-semibold  mb-4 flex items-center gap-2">
@@ -396,16 +374,18 @@ const Index = () => {
                         <Activity className="h-5 w-5" />
                         Activity Timeline ({sortedActivity.length})
                     </h2>
-                    {sortedActivity.length === 0 ? (
-                        <div className="text-center py-8 text-default-500">
-                            <Activity className="h-12 w-12 mx-auto mb-2 text-default-300" />
-                            <p>No activity recorded yet</p>
-                        </div>
-                    ) : (
-                        <div className="space-y-3">
-                            {activityItems}
-                        </div>
-                    )}
+                        {sortedActivity.length === 0 ? (
+                            <div className="text-center py-8 text-default-500">
+                                <Activity className="h-12 w-12 mx-auto mb-2 text-default-300" />
+                                <p>No activity recorded yet</p>
+                            </div>
+                        ) : (
+                            <div className="space-y-3">
+                                {/* lazy load new panel component */}
+                                {/* @ts-ignore-next-line */}
+                                <ActivityPanel task={singleTask} userdata={userdata} />
+                            </div>
+                        )}
                 </Card>
             </div>
         </div>

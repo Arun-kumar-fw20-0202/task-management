@@ -1,3 +1,4 @@
+// @ts-nocheck
 'use client'
 import { useFetchCategories, useFetchCategoryById } from '@/libs/mutation/categories/category-mutation'
 import { Autocomplete, AutocompleteItem } from '@heroui/autocomplete'
@@ -79,7 +80,7 @@ const CategoryAutocomplete = ({ onSelectChange={}, ...props }) => {
                <AutocompleteItem key={item?._id} textValue={item?.name}>
                   <div className="flex justify-between items-center">
                      <div className="flex gap-2 items-center">
-                        <Avatar alt={item?.name} className="flex-shrink-0" size="sm" />
+                        <Avatar name={item?.name} className="flex-shrink-0" size="sm" />
                         <div className="flex flex-col">
                            <span className="text-small">{item?.name}</span>
                            <span className="text-tiny text-default-400">{item?.description}</span>
